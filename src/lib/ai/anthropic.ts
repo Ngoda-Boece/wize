@@ -6,7 +6,7 @@ import { aiError, AiError, type ChatProvider, type StreamParams } from "./provid
 
 // Loose shape for the structured-output request: length and count limits are
 // enforced afterwards by `summarySchema`, which also guards stored data.
-const summaryOutputSchema = z.object({
+export const summaryOutputSchema = z.object({
   title: z.string(),
   subject: z.string(),
   centralQuestion: z.string(),

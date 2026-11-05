@@ -16,8 +16,11 @@ export type StreamResult = {
 };
 
 export interface ChatProvider {
-  /** "anthropic" replies come from Claude; "mock" replies are simulated and labelled as such in the UI. */
-  readonly kind: "anthropic" | "mock";
+  /**
+   * "anthropic" replies come from Claude; "ollama" replies come from a local model (e.g. Qwen);
+   * "mock" replies are simulated and labelled as such in the UI.
+   */
+  readonly kind: "anthropic" | "ollama" | "mock";
   streamReply(params: StreamParams): Promise<StreamResult>;
   /** Returns the raw structured summary; callers validate it with Zod. */
   generateSummary(params: { system: string; transcript: string; signal?: AbortSignal }): Promise<unknown>;

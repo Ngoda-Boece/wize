@@ -25,8 +25,11 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 
 export type AiConfig =
   | { kind: "anthropic"; apiKey: string; model: string; effort: "low" | "medium" | "high"; refusalFallback: boolean }
+  | { kind: "ollama"; baseUrl: string; model: string }
   | { kind: "mock" }
   | { kind: "unconfigured" };
+
+export const DEFAULT_OLLAMA_MODEL = "qwen3.5-pi";
 
 /**
  * Resolves which AI backend serves chat requests.
@@ -38,6 +41,14 @@ export type AiConfig =
 export function aiConfig(): AiConfig {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   const forceMock = process.env.WIZE_MOCK_AI === "1" && process.env.NODE_ENV !== "production";
+  // Local AI (Ollama) when explicitly selected: nothing leaves the machine.
+  if (process.env.WIZE_AI_PROVIDER === "ollama" && !forceMock) {
+    return {
+      kind: "ollama",
+      baseUrl: process.env.OLLAMA_BASE_URL || "http://localhost:11434",
+      model: process.env.OLLAMA_MODEL || DEFAULT_OLLAMA_MODEL,
+    };
+  }
   if (apiKey && !forceMock) {
     const effort = process.env.ANTHROPIC_EFFORT;
     return {

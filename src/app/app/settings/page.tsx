@@ -42,7 +42,9 @@ export default async function SettingsPage() {
           <p>
             {ai === "anthropic"
               ? "Pour répondre, les derniers messages de la session (et ton profil si la personnalisation est activée) sont envoyés à Anthropic (Claude)."
-              : "Aucune donnée n'est envoyée à un fournisseur d'IA : les réponses sont simulées sur ce serveur."}{" "}
+              : ai === "ollama"
+                ? "Les messages sont traités par une IA locale (Ollama) sur ce serveur : rien n'est envoyé à un fournisseur d'IA externe."
+                : "Aucune donnée n'est envoyée à un fournisseur d'IA : les réponses sont simulées sur ce serveur."}{" "}
             Le contenu de tes messages n&apos;est pas écrit dans les journaux techniques.
           </p>
           <p>

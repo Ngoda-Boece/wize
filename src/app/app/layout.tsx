@@ -1,7 +1,7 @@
 import { FlaskConical, TriangleAlert } from "lucide-react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app/app-shell";
-import { aiStatus } from "@/lib/ai";
+import { aiStatus, localModelName } from "@/lib/ai";
 import { requireViewer } from "@/lib/auth/viewer";
 import { getRepository } from "@/lib/data";
 
@@ -28,7 +28,9 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           {viewer.kind === "demo" ? "Mode démo : tes données sont temporaires. " : null}
           {ai === "mock"
             ? "Les réponses de Wize sont simulées (aucune clé Anthropic configurée)."
-            : ai === "unconfigured"
+            : ai === "ollama"
+              ? `Les réponses sont générées par une IA locale (${localModelName()} via Ollama) sur cet ordinateur : elles peuvent être lentes et moins précises que Claude.`
+              : ai === "unconfigured"
               ? "Le service d'IA n'est pas configuré : les conversations sont indisponibles."
               : "Les réponses sont générées par Claude."}
         </span>
