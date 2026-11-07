@@ -44,7 +44,9 @@ export default async function SettingsPage() {
               ? "Pour répondre, les derniers messages de la session (et ton profil si la personnalisation est activée) sont envoyés à Anthropic (Claude)."
               : ai === "ollama"
                 ? "Les messages sont traités par une IA locale (Ollama) sur ce serveur : rien n'est envoyé à un fournisseur d'IA externe."
-                : "Aucune donnée n'est envoyée à un fournisseur d'IA : les réponses sont simulées sur ce serveur."}{" "}
+                : ai === "gateway"
+                  ? "Pour répondre, les derniers messages de la session (et ton profil si la personnalisation est activée) passent par notre service Cloudflare puis sont traités par Groq ou Cloudflare Workers AI, parfois hors de l'Union européenne."
+                  : "Aucune donnée n'est envoyée à un fournisseur d'IA : les réponses sont simulées sur ce serveur."}{" "}
             Le contenu de tes messages n&apos;est pas écrit dans les journaux techniques.
           </p>
           <p>

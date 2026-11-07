@@ -29,6 +29,7 @@ npm run dev                    # http://localhost:3000
 | Rien de configuré | **Mode démo** : bouton « Entrer dans la démo », espace isolé par visiteur (cookie httpOnly), données **en mémoire** (perdues au redémarrage), réponses **simulées** et étiquetées comme telles. |
 | Supabase seul | Comptes réels et persistance ; le chat affiche « service d'IA non configuré » (aucune réponse simulée en production). |
 | Supabase + Anthropic | Mode complet. |
+| Supabase + `WIZE_AI_PROVIDER=gateway` | Bêta gratuite : les réponses passent par [AI Gateway](../ai-gateway), sans clé de fournisseur dans Wize. |
 | `WIZE_MOCK_AI=1` (hors production) | Force les réponses simulées pour développer sans consommer l'API. |
 
 Un bandeau dans l'application indique toujours si les données sont temporaires et si les réponses sont simulées.
@@ -44,6 +45,14 @@ Un bandeau dans l'application indique toujours si les données sont temporaires 
 5. Optionnel : `SUPABASE_SECRET_KEY` (serveur uniquement) pour que « Supprimer mon compte » supprime aussi l'identifiant d'authentification. Sans elle, les données sont effacées et l'utilisateur déconnecté ; l'interface indique honnêtement que l'identifiant doit être retiré par un administrateur.
 
 Si la confirmation d'e-mail est désactivée, l'inscription mène directement à l'onboarding ; sinon un message invite à confirmer l'adresse.
+
+## Configurer le gateway
+
+- `WIZE_AI_PROVIDER=gateway` : prioritaire sur `ANTHROPIC_API_KEY`.
+- `GATEWAY_URL` : adresse du Worker, en https hors machine locale.
+- `GATEWAY_APP_KEY` : clé serveur de Wize, jamais avec le préfixe `NEXT_PUBLIC_`.
+
+Une configuration incomplète désactive l'IA et ne bascule jamais sur Anthropic. Les retries, les quotas et le choix du modèle sont gérés par le gateway. Wize n'envoie que les derniers échanges, dans la limite de 15 000 caractères.
 
 ## Configurer Anthropic
 

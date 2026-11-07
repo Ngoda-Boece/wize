@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/marketing/legal-page";
+import { aiStatus } from "@/lib/ai";
 
 export const metadata: Metadata = { title: "Confidentialité" };
 
 export default function PrivacyPage() {
+  const aiVendor =
+    aiStatus() === "gateway"
+      ? "(notre service Cloudflare, puis Groq ou Cloudflare Workers AI, parfois hors de l’Union européenne)"
+      : "(Anthropic, modèle Claude)";
   return (
     <LegalPage title="Confidentialité" updated="22 octobre 2026">
       <h2>Données que nous conservons</h2>
@@ -17,7 +22,7 @@ export default function PrivacyPage() {
 
       <h2>Comment ces données sont utilisées</h2>
       <p>
-        Pour générer une réponse, le message, les derniers échanges de la session et, si la personnalisation est activée, ton profil d&apos;apprentissage sont envoyés à notre fournisseur d&apos;IA (Anthropic, modèle Claude). Les synthèses sont générées de la même façon, à partir de la conversation concernée.
+        Pour générer une réponse, le message, les derniers échanges de la session et, si la personnalisation est activée, ton profil d&apos;apprentissage sont envoyés à notre fournisseur d&apos;IA {aiVendor}. Les synthèses sont générées de la même façon, à partir de la conversation concernée.
       </p>
       <p>Tes données ne sont ni vendues ni utilisées à des fins publicitaires. Les journaux techniques de l&apos;application n&apos;enregistrent pas le contenu de tes messages.</p>
 

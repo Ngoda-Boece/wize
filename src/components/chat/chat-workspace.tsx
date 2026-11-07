@@ -40,7 +40,7 @@ export function ChatWorkspace({
   conversation: Conversation;
   initialMessages: Message[];
   initialSummary: SessionSummary | null;
-  aiMode: "anthropic" | "ollama" | "mock" | "unconfigured";
+  aiMode: "anthropic" | "ollama" | "gateway" | "mock" | "unconfigured";
 }) {
   const router = useRouter();
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages);

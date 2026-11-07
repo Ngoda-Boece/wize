@@ -32,12 +32,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/conversatio
   }
 
   try {
-    const provider = getChatProvider(conversation);
+    const provider = getChatProvider(conversation, viewer.id);
     const summary = await generateSummaryDraft(provider, conversation, messages);
     return Response.json({ summary, simulated: provider.kind === "mock" }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     if (err instanceof SummaryValidationError) return jsonError(502, "invalid_output", err.message);
-    if (err instanceof AiError) return jsonError(err.code === "config" ? 503 : 502, err.code, err.message);
+    if (err instanceof AiError) return jsonError(err.code === "config" ? 503 : err.code === "quota" ? 429 : 502, err.code, err.message);
     return jsonError(500, "internal", "Impossible de générer la synthèse. Réessaie.");
   }
 }

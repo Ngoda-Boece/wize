@@ -11,6 +11,6 @@ export async function POST(request: Request) {
   return handleChatRequest(request, {
     getViewerId: async () => viewer?.id ?? null,
     getRepository: () => getRepository(viewer!),
-    getProvider: (conversation) => getChatProvider(conversation),
+    getProvider: (conversation) => getChatProvider(conversation, viewer!.id),
   });
 }
