@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getChatProvider } from "@/lib/ai";
 import { AiError } from "@/lib/ai/provider";
 import { generateSummaryDraft, SummaryValidationError } from "@/lib/ai/session-service";
+import { canUseAi, NOT_INVITED_MESSAGE } from "@/lib/auth/access";
 import { getViewer } from "@/lib/auth/viewer";
 import { getRepository } from "@/lib/data";
 import { isSameOrigin, jsonError } from "@/lib/http";
@@ -15,6 +16,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/conversatio
   if (!isSameOrigin(request)) return jsonError(403, "forbidden", "Origine non autorisée.");
   const viewer = await getViewer();
   if (!viewer) return jsonError(401, "unauthenticated", "Connecte-toi pour continuer.");
+  if (!canUseAi(viewer)) return jsonError(403, "not_invited", NOT_INVITED_MESSAGE);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return jsonError(404, "not_found", "Conversation introuvable.");

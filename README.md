@@ -52,7 +52,18 @@ Si la confirmation d'e-mail est désactivée, l'inscription mène directement à
 - `GATEWAY_URL` : adresse du Worker, en https hors machine locale.
 - `GATEWAY_APP_KEY` : clé serveur de Wize, jamais avec le préfixe `NEXT_PUBLIC_`.
 
-Une configuration incomplète désactive l'IA et ne bascule jamais sur Anthropic. Les retries, les quotas et le choix du modèle sont gérés par le gateway. Wize n'envoie que les derniers échanges, dans la limite de 15 000 caractères.
+Une configuration incomplète désactive l'IA et ne bascule jamais sur Anthropic. En production, le gateway exige Supabase : le mode démo public n'y a pas accès. Les retries, les quotas et le choix du modèle sont gérés par le gateway. Wize n'envoie que les derniers échanges, dans la limite de 15 000 caractères.
+
+## Bêta fermée
+
+L'envoi d'e-mails inclus avec Supabase est réservé à l'équipe du projet et limité à 2 messages par heure. Les testeurs reçoivent donc un compte créé directement :
+
+1. Dans Supabase, désactive *Allow new users to sign up*.
+2. Charge `NEXT_PUBLIC_SUPABASE_URL` et `SUPABASE_SECRET_KEY` dans ton terminal.
+3. Lance `node scripts/invite-tester.mjs add prenom@exemple.fr`, puis transmets le mot de passe temporaire en privé.
+4. Pour retirer l'accès : `node scripts/invite-tester.mjs revoke prenom@exemple.fr`.
+
+Le script écrit `invited: true` dans `app_metadata`. Sans cette valeur, `/api/chat` et les synthèses répondent 403, même si un compte existe.
 
 ## Configurer Anthropic
 

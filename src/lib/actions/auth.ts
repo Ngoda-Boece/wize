@@ -7,7 +7,7 @@ import { z } from "zod";
 import { safeNext } from "@/lib/auth/safe-next";
 import { DEMO_COOKIE, getViewer } from "@/lib/auth/viewer";
 import { getRepository } from "@/lib/data";
-import { appUrl, isDemoMode } from "@/lib/env";
+import { aiConfig, appUrl, isDemoMode } from "@/lib/env";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { credentialsSchema } from "@/lib/validation";
 
@@ -49,6 +49,7 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
 
 export async function signUpAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   if (isDemoMode()) return { error: "La création de compte nécessite Supabase. Utilise le mode démo." };
+  if (aiConfig().kind === "gateway") return { error: "Wize est en bêta fermée : les comptes sont créés sur invitation." };
   const email = String(formData.get("email") ?? "");
   const parsed = credentialsSchema.safeParse({ email, password: formData.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Champs invalides.", email };
