@@ -1,127 +1,101 @@
-# WIZE — « Flex avec moi »
+<p align="right"><sub><a href="./README.fr.md">Lire en français</a></sub></p>
 
-Partenaire intellectuel propulsé par Claude : Wize aide à explorer un sujet, clarifier ses idées, tester ses hypothèses et suivre ce qu'on a réellement appris.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/banner-dark.svg">
+  <img src="./docs/assets/banner-light.svg" alt="Wize: a thinking partner powered by Claude. Next.js 16 and Supabase, every table locked by row-level security, runs in demo mode with no key." width="100%">
+</picture>
 
-- **Stack** : Next.js 16 (App Router, Server Components, Server Actions, `proxy.ts`), React 19, TypeScript strict, Tailwind CSS 4, Supabase (Postgres + Auth + RLS, `@supabase/ssr`), SDK Anthropic TypeScript, Zod, react-markdown, Lucide.
-- **Tests** : Vitest + Testing Library (unitaires), Playwright (bout en bout, desktop + mobile).
+<p align="center">
+  <a href="https://github.com/Ngoda-Boece/wize/actions/workflows/ci.yml"><img src="https://github.com/Ngoda-Boece/wize/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Next.js-16-000" alt="Next.js 16">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0"></a>
+</p>
 
-## Démarrage rapide
+**Wize is a thinking partner powered by Claude.** It helps you explore a topic, clarify your ideas, test your assumptions and keep track of what you actually learned. Instead of handing out answers, it asks the next good question, in one of four modes: Socratic, mentor, sparring partner or laboratory.
+
+It runs with **no configuration at all**: without keys, it starts in a demo mode with simulated answers, clearly labelled as such. Add Supabase for real accounts, then an Anthropic key (or a local model through Ollama) for real conversations.
+
+<img src="docs/assets/demo.gif" alt="Wize in demo mode: entering the demo, a short onboarding, starting a Socratic session on 'How does persuasion work?', a simulated answer asking for the user's own intuition, the user's reply, and a follow-up question. Every answer is labelled 'Réponse simulée (mode démo)'." width="100%">
+
+<sub>Recorded in demo mode: answers are simulated and labelled so on screen. The interface is in French.</sub>
+
+## Quick start
+
+Node 22+.
 
 ```bash
-npm install
-cp .env.example .env.local     # optionnel : sans configuration, l'app tourne en mode démo
-npm run dev                    # http://localhost:3000
+git clone https://github.com/Ngoda-Boece/wize && cd wize
+npm ci
+npm run dev            # http://localhost:3000, demo mode, nothing to configure
 ```
 
-| Commande | Rôle |
+| Configuration | Behaviour |
 |---|---|
-| `npm run dev` | serveur de développement |
-| `npm run build && npm start` | build et serveur de production |
-| `npm run typecheck` | génération des types de routes + `tsc --noEmit` |
-| `npm run lint` | ESLint (config Next core-web-vitals + TypeScript) |
-| `npm test` | tests unitaires (Vitest) |
-| `npx playwright install chromium && npm run build && npm run test:e2e` | tests E2E (en mode démo) |
+| Nothing | **Demo mode**: an isolated space per visitor (httpOnly cookie), data **in memory**, **simulated** answers labelled as such |
+| Supabase only | Real accounts and persistence; the chat says "AI service not configured" (no simulated answers in production) |
+| Supabase + Anthropic | Full mode |
+| `WIZE_AI_PROVIDER=ollama` | A local model (Qwen by default) instead of Claude: nothing leaves the machine |
 
-## Modes de fonctionnement
+A banner in the app always says whether data is temporary and whether answers are simulated. Setup of Supabase (one migration) and Anthropic is described step by step in [README.fr.md](README.fr.md#configurer-supabase); every variable is commented in [`.env.example`](.env.example).
 
-| Configuration | Comportement |
-|---|---|
-| Rien de configuré | **Mode démo** : bouton « Entrer dans la démo », espace isolé par visiteur (cookie httpOnly), données **en mémoire** (perdues au redémarrage), réponses **simulées** et étiquetées comme telles. |
-| Supabase seul | Comptes réels et persistance ; le chat affiche « service d'IA non configuré » (aucune réponse simulée en production). |
-| Supabase + Anthropic | Mode complet. |
-| `WIZE_MOCK_AI=1` (hors production) | Force les réponses simulées pour développer sans consommer l'API. |
+## What makes it solid
 
-Un bandeau dans l'application indique toujours si les données sont temporaires et si les réponses sont simulées.
+**Security is checked on the server, every time.** Authentication is verified in every private page, Server Action and API route (the proxy is only an early redirect). `user_id` always comes from the session. The data layer is scoped to the user, and **row-level security is on for all 5 tables**, each policy comparing to `auth.uid()`. Messages can only be added to the user's own conversations and are immutable. JSON routes check `Origin`; Markdown is rendered without raw HTML or `javascript:` URLs; post-login redirects are restricted to relative paths.
 
-## Configurer Supabase
+**The prompt is built on the server.** The client sends only a conversation id and a message; the mode comes from the database. User context (topic, profile if personalisation is on, objective) is wrapped in `<user_context>` and neutralised before it reaches the model.
 
-1. Crée un projet sur supabase.com.
-2. Applique la migration `supabase/migrations/20261022000000_init.sql` :
-   - via la CLI : `supabase link --project-ref <ref>` puis `supabase db push` ;
-   - ou colle le fichier dans l'éditeur SQL du tableau de bord.
-3. Dans *Project Settings → API*, copie l'URL et la clé **publishable** dans `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (l'ancienne `NEXT_PUBLIC_SUPABASE_ANON_KEY` est aussi acceptée).
-4. *Authentication → URL Configuration* : Site URL = `NEXT_PUBLIC_APP_URL`, et ajoute `<APP_URL>/auth/confirm` aux Redirect URLs (confirmation d'e-mail et réinitialisation de mot de passe).
-5. Optionnel : `SUPABASE_SECRET_KEY` (serveur uniquement) pour que « Supprimer mon compte » supprime aussi l'identifiant d'authentification. Sans elle, les données sont effacées et l'utilisateur déconnecté ; l'interface indique honnêtement que l'identifiant doit être retiré par un administrateur.
+**Streaming survives the real world.**
 
-Si la confirmation d'e-mail est désactivée, l'inscription mène directement à l'onboarding ; sinon un message invite à confirmer l'adresse.
+1. The user's message is saved **before** calling Claude, with a client-generated idempotency key: a double send returns `409 duplicate`, never a duplicate.
+2. If the stream is interrupted after some text (Stop button, network, provider error), the answer is saved as `partial` and shown as interrupted.
+3. If it fails with no text, nothing is saved; "Retry" regenerates the answer to the last user message.
+4. If the client does not know whether its send arrived, it resends with the same key and switches to retry automatically.
+5. One generation at a time per conversation; 20 messages per minute per user.
 
-## Configurer Anthropic
+Provider errors become neutral messages: no stack trace, key or raw error reaches the browser, and logs never contain message content.
 
-- `ANTHROPIC_API_KEY` : clé serveur (jamais exposée au navigateur).
-- `ANTHROPIC_MODEL` : identifiant du modèle (défaut `claude-opus-5-5`).
-- `ANTHROPIC_EFFORT` : `low` | `medium` (défaut) | `high`.
-- `ANTHROPIC_REFUSAL_FALLBACK` : le repli serveur `fallbacks: "default"` (bêta `server-side-fallback-2026-07-01`) est **activé par défaut** pour les modèles compatibles : si un classifieur de sécurité refuse une requête légitime, l'API la rejoue sur un modèle de repli au lieu d'échouer. `off` pour le désactiver.
+## Evidence
 
-## Base de données (migration `20261022000000_init.sql`)
+- **52 unit tests** (Vitest): access (401, cross-origin 403, 404 on someone else's conversation), validation, the full chat flow and persistence, server-side modes, idempotency, provider failure and retry without duplicates, partial answers, concurrency lock, data isolation, cascading deletes, safe Markdown, Anthropic error mapping.
+- **End-to-end tests** (Playwright, desktop + mobile) in demo mode: onboarding, session, streaming, reload, mode switch, summary, progress, access refused to another user, history, settings, no horizontal overflow.
+- Lint, typecheck and build. All of it runs in CI.
 
-| Table | Contenu |
-|---|---|
-| `profiles` | prénom, intérêts, niveau, objectif, style préféré, `personalization_enabled`, `onboarding_completed` (créé automatiquement par trigger à l'inscription) |
-| `conversations` | titre, sujet, mode, statut (`active`/`completed`), objectif lié |
-| `messages` | rôle (`user`/`assistant`), contenu, statut (`complete`/`partial`), mode, clé d'idempotence `client_id` unique par conversation |
-| `learning_objectives` | intitulé, description, type, statut, `completed_at` (cohérence garantie par contrainte) |
-| `session_summaries` | synthèse JSONB (validée par Zod avant écriture et à la lecture), une par conversation |
-
-RLS activé partout ; chaque politique compare à `auth.uid()`. Les messages ne peuvent être ajoutés qu'à une conversation de l'utilisateur et sont immuables (pas de droit `UPDATE`). Supprimer une conversation supprime ses messages et sa synthèse (`ON DELETE CASCADE`). Index sur `(user_id, updated_at desc)` et `(conversation_id, created_at)`.
-
-La table `learning_events` suggérée n'a pas été créée : rien dans le MVP ne la lisait, et les statistiques sont calculées à partir des tables ci-dessus.
+The real Supabase path and real Claude calls have **not** been tested end to end (no credentials in CI). They are covered by unit tests of the surrounding code and need a manual check once keys are set.
 
 ## Architecture
 
-```
-src/
-  app/                      routes (landing, auth, onboarding, /app/*, API)
-    api/chat/route.ts       streaming NDJSON → src/lib/chat-handler.ts
-    api/conversations/[id]/summary/route.ts   brouillon de synthèse
-    auth/confirm/route.ts   liens e-mail (token_hash ou code PKCE)
-  proxy.ts                  rafraîchit la session Supabase, redirige /app si déconnecté
-  components/               ui/ (primitives), app/, chat/, marketing/, profile/, auth/
-  lib/
-    ai/                     prompts/ (base + 4 modes), anthropic.ts, mock.ts, provider.ts,
-                            schemas.ts (Zod), session-service.ts (contexte, persistance, synthèse)
-    data/                   repository.ts (interface), supabase-repository.ts, demo-repository.ts
-    actions/                Server Actions (app.ts, auth.ts)
-    auth/                   viewer.ts (utilisateur dérivé de la session serveur), safe-next.ts
-supabase/migrations/        schéma + RLS
-tests/unit, tests/e2e
+```mermaid
+flowchart LR
+    B[Browser] -->|id + message only| R["/api/chat<br/>auth, Origin, size, rate limit"]
+    R --> S[Session service<br/>server-side prompt<br/>4 modes + user context]
+    S --> P{Provider}
+    P -->|ANTHROPIC_API_KEY| C[Claude]
+    P -->|WIZE_AI_PROVIDER=ollama| O[Local model]
+    P -->|demo| M[Labelled simulation]
+    R -->|NDJSON stream| B
+    S --> D[(Supabase Postgres<br/>RLS on every table)]
 ```
 
-### Conversation et prompts
+Next.js 16 (App Router, Server Components, Server Actions, `proxy.ts`), React 19, strict TypeScript, Tailwind CSS 4, Supabase (`@supabase/ssr`), Anthropic TypeScript SDK, Zod.
 
-- Le prompt système est construit **côté serveur** : base Wize → instructions du mode → contexte utilisateur (sujet, profil si personnalisation active, objectif) entouré de `<user_context>` et neutralisé. Le client n'envoie qu'un id de conversation et un message ; le mode vient de la base.
-- Contexte : les 40 derniers messages ; au-delà, le modèle est prévenu et la synthèse enregistrée (si elle existe) est injectée.
-- Le premier message d'une session est son sujet ; le prompt impose un cadrage court + une seule question.
-- Changement de mode en cours de session : persisté, les réponses suivantes l'utilisent, un séparateur l'indique dans le fil.
+## Limits
 
-### Stratégie de reprise (streaming)
+- Demo mode keeps data in one server process's memory: lost on restart, not shared between instances.
+- Rate limiting and the generation lock are in memory, per instance; several instances would need Redis or Postgres.
+- Assistant messages are written with the user's session, so through the Supabase API a user could insert fake "assistant" messages into **their own** conversations (no impact on others). Writing them with the server secret key would close that.
+- Beyond 40 messages, only the most recent ones and the saved summary are sent to the model.
+- Interface in French only (labels centralised in `src/lib/labels.ts`). Legal pages are drafts, not reviewed by a lawyer.
 
-1. Le message utilisateur est enregistré **avant** l'appel à Claude (clé d'idempotence générée par le client : un double envoi renvoie `409 duplicate`, jamais de doublon).
-2. Succès → réponse enregistrée `complete`.
-3. Interruption (bouton Stop, coupure réseau, erreur fournisseur) après du texte → enregistrée `partial`, affichée « Réponse interrompue ».
-4. Échec sans texte → rien n'est enregistré ; « Réessayer » envoie `retry: true`, qui régénère la réponse au dernier message utilisateur (refusé si une réponse existe déjà).
-5. Envoi dont on ignore l'issue (réseau) → renvoi avec la même clé ; si le message était arrivé, le client bascule automatiquement sur `retry`.
-6. Une seule génération à la fois par conversation ; 20 messages/minute par utilisateur ; 5 synthèses/minute.
+## FAQ
 
-Les erreurs du fournisseur sont converties en messages français neutres (aucune trace, clé ou message brut renvoyé au navigateur). Les journaux n'incluent pas le contenu des messages.
+**Do I need an API key to try it?** No. `npm run dev` starts in demo mode with simulated, labelled answers.
 
-### Sécurité
+**Can it run fully offline?** Yes for the AI part: set `WIZE_AI_PROVIDER=ollama` and conversations go to a local model. Accounts still need Supabase, or stay in demo mode.
 
-Authentification vérifiée dans chaque page privée, Server Action et route API (le proxy n'est qu'une redirection anticipée) ; `user_id` toujours dérivé de la session ; dépôt de données scopé à l'utilisateur + RLS ; vérification d'Origin sur les routes JSON (les Server Actions l'ont nativement) ; limites de taille ; Markdown rendu sans HTML brut ni URL `javascript:` ; redirections post-connexion restreintes aux chemins relatifs ; en-têtes de sécurité (`X-Frame-Options`, `nosniff`, …).
+**Why not just use a chat app?** Wize is built for learning: it keeps objectives, summaries and progress per session, and its modes are designed to make you reason rather than to answer for you.
 
-## Tests exécutés
+## License
 
-- `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run build` ✅
-- `npm test` : **48 tests unitaires** ✅ — accès (401, 403 cross-origin, 404 sur la conversation d'un autre), validation (JSON invalide, tailles, champs), flux complet de chat et persistance, configuration serveur des modes (le client ne peut pas l'imposer), idempotence, échec fournisseur + retry sans doublon, réponses partielles (erreur et Stop), 503 sans IA, verrou de concurrence, cloisonnement des données, suppression en cascade, pagination/recherche, statistiques vides honnêtes, validation des synthèses, mapping d'erreurs Anthropic, rendu Markdown sûr.
-- `npm run test:e2e` : **14 scénarios Playwright** (7 × desktop + mobile) ✅ — landing, connexion/inscription, redirections, états vides, parcours complet (onboarding → session → streaming → relance → rechargement → changement de mode → synthèse → progression → accès refusé à un autre utilisateur → recherche/renommage/suppression), navigation, paramètres, absence de débordement horizontal.
+[Apache-2.0](./LICENSE). GitHub's "Cite this repository" button uses [`CITATION.cff`](./CITATION.cff).
 
-Les E2E tournent en mode démo. **Le parcours Supabase réel et les appels réels à Claude n'ont pas été testés de bout en bout** (aucun identifiant disponible) : ils sont couverts par les tests unitaires du code qui les entoure, mais demandent une vérification manuelle une fois les clés configurées.
-
-## Limites connues
-
-- Mode démo : données en mémoire d'un seul processus serveur (perdues au redémarrage, non partagées entre instances).
-- Rate limiting et verrou de génération en mémoire, par instance : pour plusieurs instances, utiliser un stockage partagé (Redis, Postgres).
-- Les messages assistant sont écrits avec la session de l'utilisateur ; RLS l'autorise pour ses propres conversations. Un utilisateur pourrait donc, via l'API Supabase, insérer de faux messages « assistant » dans **ses** conversations (sans impact sur les autres). Pour l'empêcher, écrire ces messages avec la clé secrète côté serveur.
-- Pas d'évaluation d'exercices par l'IA ni de « mémoire d'apprentissage » au-delà du profil et des synthèses.
-- Pas de résumé automatique des très longues sessions : au-delà de 40 messages, seuls les plus récents (et la synthèse enregistrée) sont envoyés.
-- Lien magique, facturation, recherche web, voix et analytics non implémentés.
-- Pages légales provisoires (non revues juridiquement) ; interface en français uniquement (libellés centralisés dans `src/lib/labels.ts`).
+Built by [Ngoda Boece](https://ngoda-boece.pages.dev/en/), AI & data student in Paris.
