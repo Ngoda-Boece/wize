@@ -73,7 +73,8 @@ test("full session: start, stream, persist, summarize, history, delete", async (
 
   // The subject is sent automatically and the simulated reply streams in.
   const messages = page.getByRole("list", { name: "Messages de la session" });
-  await expect(messages.getByText("Comment fonctionne la persuasion ?")).toBeVisible();
+  // The simulated reply quotes the subject, so target the user message exactly.
+  await expect(messages.getByText("Toi : Comment fonctionne la persuasion ?", { exact: true })).toBeVisible();
   await expect(messages.getByText(/Partons de ta propre intuition/)).toBeVisible({ timeout: 15_000 });
   await expect(messages.getByText("Réponse simulée").first()).toBeVisible();
 
