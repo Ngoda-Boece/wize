@@ -11,7 +11,7 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0"></a>
 </p>
 
-**Wize is a thinking partner powered by Claude.** It helps you explore a topic, clarify your ideas, test your assumptions and keep track of what you actually learned. Instead of handing out answers, it asks the next good question, in one of four modes: Socratic, mentor, sparring partner or laboratory.
+**Wize is a thinking partner powered by Claude.** It helps you explore a topic, clarify your ideas, test your assumptions and keep track of what you actually learned. Instead of handing out answers, it asks the next good question, in one of four modes: Socratic, mentor, sparring partner or laboratory. Built by [Ngoda Boece](https://ngodaboece.com/en/).
 
 It runs with **no configuration at all**: without keys, it starts in a demo mode with simulated answers, clearly labelled as such. Add Supabase for real accounts, then an Anthropic key (or a local model through Ollama) for real conversations.
 
@@ -98,4 +98,4 @@ Next.js 16 (App Router, Server Components, Server Actions, `proxy.ts`), React 19
 
 [Apache-2.0](./LICENSE). GitHub's "Cite this repository" button uses [`CITATION.cff`](./CITATION.cff).
 
-Built by [Ngoda Boece](https://ngoda-boece.pages.dev/en/), AI & data student in Paris.
+Built by [Ngoda Boece](https://ngodaboece.com/en/), AI & data student in Paris.
