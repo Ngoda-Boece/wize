@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use Wize, please cite it as below."
+title: "Wize: a thinking partner powered by Claude"
+abstract: "A Next.js 16 + Supabase learning companion that asks questions in four modes (Socratic, mentor, sparring, laboratory), with row-level security on every table, resilient streaming and a key-free demo mode."
+type: software
+authors:
+  - family-names: "Ngoda Lontsi"
+    given-names: "Ael Boece"
+    alias: "Ngoda-Boece"
+    website: "https://ngoda-boece.pages.dev/en/"
+repository-code: "https://github.com/Ngoda-Boece/wize"
+license: Apache-2.0
+version: "0.1.0"
+date-released: "2026-12-06"
+keywords: [nextjs, supabase, claude, anthropic, learning, row-level-security]
