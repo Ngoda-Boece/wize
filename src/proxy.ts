@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/env";
+import { fetchWithTimeout } from "@/lib/supabase/fetch";
 
 // Refreshes the Supabase session on every navigation and performs an early
 // redirect for private pages. This is an optimisation only: every private page
@@ -11,6 +12,7 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.key, {
+    global: { fetch: fetchWithTimeout },
     cookies: {
       getAll() {
         return request.cookies.getAll();

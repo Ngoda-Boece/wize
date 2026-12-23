@@ -56,8 +56,7 @@ export class OllamaProvider implements ChatProvider {
       let stopReason: string | null = null;
       for (;;) {
         const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
         let nl: number;
         while ((nl = buffer.indexOf("\n")) >= 0) {
           const line = buffer.slice(0, nl).trim();
@@ -68,7 +67,10 @@ export class OllamaProvider implements ChatProvider {
           if (chunk.message?.content) onText(chunk.message.content);
           if (chunk.done) stopReason = chunk.done_reason === "length" ? "max_tokens" : "end_turn";
         }
+        if (done) break;
       }
+      // Without the final event the reply was cut: it must not be stored as complete.
+      if (!stopReason) throw aiError("provider");
       return { stopReason };
     } catch (err) {
       throw mapError(err, signal);

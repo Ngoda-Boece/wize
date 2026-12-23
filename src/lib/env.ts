@@ -26,10 +26,26 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 export type AiConfig =
   | { kind: "anthropic"; apiKey: string; model: string; effort: "low" | "medium" | "high"; refusalFallback: boolean }
   | { kind: "ollama"; baseUrl: string; model: string }
+  | { kind: "gateway"; url: string; appKey: string }
   | { kind: "mock" }
   | { kind: "unconfigured" };
 
 export const DEFAULT_OLLAMA_MODEL = "qwen3.5-pi";
+
+/** Local browser tests only: a Vercel deployment can never satisfy this. */
+function allowLocalGatewayDemo(): boolean {
+  return process.env.WIZE_LOCAL_GATEWAY_DEMO === "1" && !process.env.VERCEL;
+}
+
+/** The app key travels in a header, so anything but a local address must use https. */
+function isSafeGatewayUrl(url: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === "https:" || (protocol === "http:" && (hostname === "localhost" || hostname === "127.0.0.1"));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Resolves which AI backend serves chat requests.
@@ -49,6 +65,18 @@ export function aiConfig(): AiConfig {
       model: process.env.OLLAMA_MODEL || DEFAULT_OLLAMA_MODEL,
     };
   }
+  // Shared AI gateway when explicitly selected. An incomplete setup is reported
+  // as unconfigured: it must never fall through to the paid provider below.
+  if (process.env.WIZE_AI_PROVIDER === "gateway" && !forceMock) {
+    const url = process.env.GATEWAY_URL ?? "";
+    const appKey = process.env.GATEWAY_APP_KEY;
+    // Demo mode has no accounts: online, it would give anyone free access to the AI quotas.
+    if (isDemoMode() && process.env.NODE_ENV === "production" && !allowLocalGatewayDemo()) return { kind: "unconfigured" };
+    return appKey && isSafeGatewayUrl(url) ? { kind: "gateway", url, appKey } : { kind: "unconfigured" };
+  }
+  // A typo in the provider name must not silently select the paid provider.
+  const provider = process.env.WIZE_AI_PROVIDER;
+  if (provider && provider !== "anthropic" && !forceMock) return { kind: "unconfigured" };
   if (apiKey && !forceMock) {
     const effort = process.env.ANTHROPIC_EFFORT;
     return {

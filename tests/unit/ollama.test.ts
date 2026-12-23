@@ -29,6 +29,17 @@ describe("Ollama provider", () => {
     expect(aiConfig()).toEqual({ kind: "ollama", baseUrl: "http://localhost:11434", model: "qwen-test" });
   });
 
+  it("reports a reply cut before its final event instead of accepting it as complete", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ndjson([{ message: { content: "Bon" } }])));
+    const run = new OllamaProvider("http://localhost:11434", "qwen-test").streamReply({
+      system: "sys",
+      messages: [{ role: "user", content: "salut" }],
+      signal: new AbortController().signal,
+      onText: () => undefined,
+    });
+    await expect(run).rejects.toMatchObject({ code: "provider" });
+  });
+
   it("streams text deltas with thinking disabled", async () => {
     const fetchMock = vi.fn(async () =>
       ndjson([{ message: { content: "Bon" } }, { message: { content: "jour" } }, { done: true, done_reason: "stop" }]),

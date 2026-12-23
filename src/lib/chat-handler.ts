@@ -1,8 +1,9 @@
-import { generateReply } from "@/lib/ai/session-service";
+import { generateReply, touchQuietly } from "@/lib/ai/session-service";
 import { AiError, type ChatProvider } from "@/lib/ai/provider";
 import { encodeEvent, type ChatStreamEvent } from "@/lib/chat-protocol";
 import { DuplicateMessageError, type Repository } from "@/lib/data/repository";
 import { isSameOrigin, jsonError, readJsonBody } from "@/lib/http";
+import { logFailure } from "@/lib/log";
 import { acquireGenerationLock, CHAT_RATE_LIMIT, rateLimit, releaseGenerationLock } from "@/lib/rate-limit";
 import type { Conversation, Message } from "@/lib/types";
 import { chatRequestSchema } from "@/lib/validation";
@@ -71,7 +72,7 @@ export async function handleChatRequest(request: Request, deps: ChatDeps): Promi
         mode: conversation.mode,
         clientId: req.clientMessageId,
       });
-      await repo.touchConversation(conversation.id);
+      await touchQuietly(repo, conversation.id);
     } else {
       // Retry: only allowed when the last stored message is the user's, so a
       // retry never duplicates a message nor replaces an existing reply.
@@ -84,6 +85,7 @@ export async function handleChatRequest(request: Request, deps: ChatDeps): Promi
   } catch (err) {
     releaseGenerationLock(conversation.id);
     if (err instanceof DuplicateMessageError) return jsonError(409, "duplicate", err.message);
+    logFailure("message not saved", err);
     return jsonError(500, "storage", "Impossible d'enregistrer le message. Réessaie.");
   }
 
@@ -115,6 +117,7 @@ export async function handleChatRequest(request: Request, deps: ChatDeps): Promi
         });
         if ("message" in result) send({ type: "done", message: result.message });
         else {
+          if (result.error.code !== "aborted") logFailure(`chat failed (${provider.kind})`, result.error);
           send({
             type: "error",
             code: result.error.code,
@@ -123,8 +126,16 @@ export async function handleChatRequest(request: Request, deps: ChatDeps): Promi
             partial: result.partial,
           });
         }
-      } catch {
-        send({ type: "error", code: "storage", message: "Une erreur est survenue. Réessaie.", retryable: true, partial: null });
+      } catch (err) {
+        logFailure("chat failed", err);
+        const known = err instanceof AiError;
+        send({
+          type: "error",
+          code: known ? err.code : "storage",
+          message: known ? err.message : "Une erreur est survenue. Réessaie.",
+          retryable: true,
+          partial: null,
+        });
       } finally {
         releaseGenerationLock(conversation.id);
         if (open) {

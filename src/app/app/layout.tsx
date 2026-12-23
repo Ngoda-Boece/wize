@@ -30,6 +30,8 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
             ? "Les réponses de Wize sont simulées (aucune clé Anthropic configurée)."
             : ai === "ollama"
               ? `Les réponses sont générées par une IA locale (${localModelName()} via Ollama) sur cet ordinateur : elles peuvent être lentes et moins précises que Claude.`
+              : ai === "gateway"
+              ? "Bêta : les réponses viennent de modèles ouverts gratuits (via Groq et Cloudflare). Leur qualité peut varier, et ton quota revient chaque jour."
               : ai === "unconfigured"
               ? "Le service d'IA n'est pas configuré : les conversations sont indisponibles."
               : "Les réponses sont générées par Claude."}

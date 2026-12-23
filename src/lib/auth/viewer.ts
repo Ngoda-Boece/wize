@@ -11,6 +11,8 @@ export type Viewer = {
   id: string;
   email: string | null;
   kind: "supabase" | "demo";
+  /** Set by scripts/invite-tester.mjs in app_metadata, which users cannot edit. */
+  invited: boolean;
 };
 
 /**
@@ -23,13 +25,14 @@ export type Viewer = {
 export async function getViewer(): Promise<Viewer | null> {
   if (isDemoMode()) {
     const id = (await cookies()).get(DEMO_COOKIE)?.value;
-    return id && UUID_RE.test(id) ? { id, email: null, kind: "demo" } : null;
+    return id && UUID_RE.test(id) ? { id, email: null, kind: "demo", invited: false } : null;
   }
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims?.sub) return null;
   const email = typeof data.claims.email === "string" ? data.claims.email : null;
-  return { id: data.claims.sub, email, kind: "supabase" };
+  const appMetadata = data.claims.app_metadata as { invited?: unknown } | undefined;
+  return { id: data.claims.sub, email, kind: "supabase", invited: appMetadata?.invited === true };
 }
 
 /** For Server Components / actions: redirects to /login when signed out. */

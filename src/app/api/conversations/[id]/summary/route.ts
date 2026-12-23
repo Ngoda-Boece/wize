@@ -2,9 +2,11 @@ import { z } from "zod";
 import { getChatProvider } from "@/lib/ai";
 import { AiError } from "@/lib/ai/provider";
 import { generateSummaryDraft, SummaryValidationError } from "@/lib/ai/session-service";
+import { canUseAi, NOT_INVITED_MESSAGE } from "@/lib/auth/access";
 import { getViewer } from "@/lib/auth/viewer";
 import { getRepository } from "@/lib/data";
 import { isSameOrigin, jsonError } from "@/lib/http";
+import { logFailure } from "@/lib/log";
 import { rateLimit, SUMMARY_RATE_LIMIT } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +17,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/conversatio
   if (!isSameOrigin(request)) return jsonError(403, "forbidden", "Origine non autorisée.");
   const viewer = await getViewer();
   if (!viewer) return jsonError(401, "unauthenticated", "Connecte-toi pour continuer.");
+  if (!canUseAi(viewer)) return jsonError(403, "not_invited", NOT_INVITED_MESSAGE);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return jsonError(404, "not_found", "Conversation introuvable.");
@@ -32,12 +35,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/conversatio
   }
 
   try {
-    const provider = getChatProvider(conversation);
+    const provider = getChatProvider(conversation, viewer.id);
     const summary = await generateSummaryDraft(provider, conversation, messages);
     return Response.json({ summary, simulated: provider.kind === "mock" }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
+    logFailure("summary failed", err);
     if (err instanceof SummaryValidationError) return jsonError(502, "invalid_output", err.message);
-    if (err instanceof AiError) return jsonError(err.code === "config" ? 503 : 502, err.code, err.message);
+    if (err instanceof AiError) return jsonError(err.code === "config" ? 503 : err.code === "quota" ? 429 : 502, err.code, err.message);
     return jsonError(500, "internal", "Impossible de générer la synthèse. Réessaie.");
   }
 }
