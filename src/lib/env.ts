@@ -74,6 +74,9 @@ export function aiConfig(): AiConfig {
     if (isDemoMode() && process.env.NODE_ENV === "production" && !allowLocalGatewayDemo()) return { kind: "unconfigured" };
     return appKey && isSafeGatewayUrl(url) ? { kind: "gateway", url, appKey } : { kind: "unconfigured" };
   }
+  // A typo in the provider name must not silently select the paid provider.
+  const provider = process.env.WIZE_AI_PROVIDER;
+  if (provider && provider !== "anthropic" && !forceMock) return { kind: "unconfigured" };
   if (apiKey && !forceMock) {
     const effort = process.env.ANTHROPIC_EFFORT;
     return {

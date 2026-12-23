@@ -21,6 +21,10 @@ export const summaryOutputSchema = z.object({
   exercise: z.string(),
 });
 
+// The route is killed after 120 s, so SDK retries need a deadline of their own:
+// otherwise the browser would only see a dropped connection.
+const TOTAL_TIMEOUT_MS = 100_000;
+
 // Models that accept the server-side refusal fallback (`fallbacks: "default"`).
 const FALLBACK_MODELS = new Set(["claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
@@ -52,6 +56,7 @@ export class AnthropicProvider implements ChatProvider {
   }
 
   async streamReply({ system, messages, signal, onText }: StreamParams) {
+    const deadline = AbortSignal.timeout(TOTAL_TIMEOUT_MS);
     const useFallback = this.refusalFallback && FALLBACK_MODELS.has(this.model);
     try {
       const stream = this.client.beta.messages.stream(
@@ -63,18 +68,20 @@ export class AnthropicProvider implements ChatProvider {
           output_config: { effort: this.effort },
           ...(useFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
         },
-        { signal },
+        { signal: AbortSignal.any([signal, deadline]) },
       );
       stream.on("text", (delta) => onText(delta));
       const final = await stream.finalMessage();
       if (final.stop_reason === "refusal") throw aiError("refused");
       return { stopReason: final.stop_reason };
     } catch (err) {
+      if (deadline.aborted && !signal.aborted) throw aiError("timeout");
       throw mapAnthropicError(err, signal);
     }
   }
 
   async generateSummary({ system, transcript, signal }: { system: string; transcript: string; signal?: AbortSignal }) {
+    const deadline = AbortSignal.timeout(TOTAL_TIMEOUT_MS);
     try {
       const response = await this.client.messages.parse(
         {
@@ -84,11 +91,12 @@ export class AnthropicProvider implements ChatProvider {
           output_config: { effort: "low", format: zodOutputFormat(summaryOutputSchema) },
           messages: [{ role: "user", content: `<transcript>\n${transcript}\n</transcript>` }],
         },
-        { signal },
+        { signal: signal ? AbortSignal.any([signal, deadline]) : deadline },
       );
       if (response.stop_reason === "refusal") throw aiError("refused");
       return response.parsed_output;
     } catch (err) {
+      if (deadline.aborted && !signal?.aborted) throw aiError("timeout");
       throw mapAnthropicError(err, signal);
     }
   }

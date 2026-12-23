@@ -27,7 +27,7 @@ export interface ChatProvider {
   generateSummary(params: { system: string; transcript: string; signal?: AbortSignal }): Promise<unknown>;
 }
 
-export type AiErrorCode = "rate_limited" | "quota" | "overloaded" | "refused" | "aborted" | "timeout" | "config" | "provider";
+export type AiErrorCode = "not_saved" | "rate_limited" | "quota" | "overloaded" | "refused" | "aborted" | "timeout" | "config" | "provider";
 
 /** Error safe to show to users: the message never contains provider internals. */
 export class AiError extends Error {
@@ -49,6 +49,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   timeout: "La réponse a pris trop de temps. Réessaie.",
   config: "Le service d'IA n'est pas configuré sur ce serveur.",
   provider: "Le service d'IA a rencontré une erreur. Réessaie.",
+  not_saved: "La réponse n'a pas pu être enregistrée. Copie-la si tu veux la garder, ou réessaie.",
 };
 
 export function aiError(code: AiErrorCode): AiError {

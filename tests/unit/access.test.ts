@@ -28,6 +28,14 @@ describe("closed beta access", () => {
     expect(canUseAi({ kind: "supabase", invited: false })).toBe(true);
   });
 
+  it("does not fall back to the paid provider when the provider name is misspelled", () => {
+    vi.stubEnv("WIZE_AI_PROVIDER", "Gateway");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    expect(aiConfig()).toEqual({ kind: "unconfigured" });
+    vi.stubEnv("WIZE_AI_PROVIDER", "anthropic");
+    expect(aiConfig().kind).toBe("anthropic");
+  });
+
   it("never exposes the gateway to a public production demo", () => {
     gatewayEnv();
     vi.stubEnv("NODE_ENV", "production");

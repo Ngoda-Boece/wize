@@ -1,4 +1,6 @@
-import type { Repository } from "@/lib/data/repository";
+import { randomUUID } from "node:crypto";
+import { DuplicateMessageError, type Repository } from "@/lib/data/repository";
+import { logFailure } from "@/lib/log";
 import type { Conversation, Message } from "@/lib/types";
 import { buildSystemPrompt, SUMMARY_INSTRUCTIONS } from "./prompts";
 import { AiError, aiError, type ChatProvider, type ChatTurn } from "./provider";
@@ -50,6 +52,48 @@ export async function buildModelInput(repo: Repository, conversation: Conversati
   return { system, messages: toProviderTurns(history) };
 }
 
+const SAVE_RETRY_DELAYS_MS = [200, 800];
+
+/** Only refreshes the history order: a failure must not discard a stored message. */
+export async function touchQuietly(repo: Repository, conversationId: string): Promise<void> {
+  try {
+    await repo.touchConversation(conversationId);
+  } catch (err) {
+    logFailure("touch failed", err);
+  }
+}
+
+/**
+ * Stores a generated reply, retrying short database failures. The same key is
+ * used on every attempt, so a write whose answer was lost is never duplicated.
+ */
+async function saveReply(repo: Repository, conversation: Conversation, content: string, status: Message["status"]): Promise<Message> {
+  const clientId = `reply-${randomUUID()}`;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const message = await repo.addMessage({
+        conversationId: conversation.id,
+        role: "assistant",
+        content,
+        status,
+        mode: conversation.mode,
+        clientId,
+      });
+      await touchQuietly(repo, conversation.id);
+      return message;
+    } catch (err) {
+      if (err instanceof DuplicateMessageError) {
+        const [last] = await repo.listMessages(conversation.id, { limit: 1 }).catch(() => []);
+        if (last?.role === "assistant") return last;
+      }
+      logFailure("reply not saved", err);
+      const delay = SAVE_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) throw aiError("not_saved");
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
 /**
  * Streams an assistant reply and persists it.
  *
@@ -87,29 +131,12 @@ export async function generateReply(opts: {
   } catch (err) {
     const error = err instanceof AiError ? err : aiError("provider");
     let partial: Message | null = null;
-    if (text.trim()) {
-      partial = await repo.addMessage({
-        conversationId: conversation.id,
-        role: "assistant",
-        content: text,
-        status: "partial",
-        mode: conversation.mode,
-      });
-      await repo.touchConversation(conversation.id);
-    }
+    if (text.trim()) partial = await saveReply(repo, conversation, text, "partial");
     return { error, partial };
   }
 
   if (!text.trim()) return { error: aiError("provider"), partial: null };
-  const message = await repo.addMessage({
-    conversationId: conversation.id,
-    role: "assistant",
-    content: text,
-    status: "complete",
-    mode: conversation.mode,
-  });
-  await repo.touchConversation(conversation.id);
-  return { message };
+  return { message: await saveReply(repo, conversation, text, "complete") };
 }
 
 /** Plain-text transcript used for summaries. Keeps the most recent part if too long. */

@@ -130,6 +130,15 @@ describe("streaming", () => {
   });
 });
 
+describe("end of the stream", () => {
+  it("accepts a [DONE] line without its line break", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => sse([delta("Fin"), "data: [DONE]"])));
+    let text = "";
+    await provider().streamReply(params((d) => (text += d)));
+    expect(text).toBe("Fin");
+  });
+});
+
 describe("gateway errors", () => {
   it.each([
     [429, "quota_user", "quota"],

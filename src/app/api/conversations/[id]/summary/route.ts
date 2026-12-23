@@ -6,6 +6,7 @@ import { canUseAi, NOT_INVITED_MESSAGE } from "@/lib/auth/access";
 import { getViewer } from "@/lib/auth/viewer";
 import { getRepository } from "@/lib/data";
 import { isSameOrigin, jsonError } from "@/lib/http";
+import { logFailure } from "@/lib/log";
 import { rateLimit, SUMMARY_RATE_LIMIT } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/conversatio
     const summary = await generateSummaryDraft(provider, conversation, messages);
     return Response.json({ summary, simulated: provider.kind === "mock" }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
+    logFailure("summary failed", err);
     if (err instanceof SummaryValidationError) return jsonError(502, "invalid_output", err.message);
     if (err instanceof AiError) return jsonError(err.code === "config" ? 503 : err.code === "quota" ? 429 : 502, err.code, err.message);
     return jsonError(500, "internal", "Impossible de générer la synthèse. Réessaie.");

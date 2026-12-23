@@ -85,8 +85,8 @@ export class GatewayProvider implements ChatProvider {
       let finished = false;
       for (;;) {
         const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        // At the end, the last line may come without its line break.
+        buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() ?? "";
         for (const line of lines) {
@@ -101,6 +101,7 @@ export class GatewayProvider implements ChatProvider {
           const content = chunk.choices?.[0]?.delta?.content;
           if (content !== undefined && content !== null && content !== "") onText(String(content));
         }
+        if (done) break;
       }
       if (!finished) throw aiError("provider");
       return { stopReason: "end_turn" };
