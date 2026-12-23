@@ -27,6 +27,18 @@ test("landing page renders and has no horizontal overflow", async ({ page }) => 
   await expectNoHorizontalOverflow(page);
 });
 
+test("the content security policy is sent and blocks nothing the app needs", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (m) => {
+    if (/content security policy/i.test(m.text())) violations.push(m.text());
+  });
+  const res = await page.goto("/");
+  expect(res!.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  await enterDemoAndOnboard(page);
+  await page.goto("/app/settings");
+  expect(violations).toEqual([]);
+});
+
 test("login and signup pages render (demo mode)", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Bon retour" })).toBeVisible();
