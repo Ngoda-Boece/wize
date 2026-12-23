@@ -17,7 +17,8 @@ import { SummaryPanel } from "./summary-panel";
 
 type UiMessage = Message & { pending?: boolean };
 type ChatBody = { conversationId: string; message?: string; clientMessageId?: string; retry?: boolean };
-type ChatError = { message: string; retryBody: ChatBody | null };
+/** `pending` is set while the message to retry may not be stored on the server yet. */
+type ChatError = { message: string; retryBody: ChatBody | null; pending?: { optimisticId?: string; text?: string } };
 
 const NEAR_BOTTOM_PX = 140;
 
@@ -46,7 +47,12 @@ export function ChatWorkspace({
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages);
   const [streamText, setStreamText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ChatError | null>(null);
+  const [error, setError] = useState<ChatError | null>(() =>
+    // The reply failed or the page was closed before it: offer it again after a reload.
+    aiMode !== "unconfigured" && initialMessages.at(-1)?.role === "user"
+      ? { message: "Ton dernier message n'a pas encore de réponse.", retryBody: { conversationId: conversation.id, retry: true } }
+      : null,
+  );
   const [mode, setMode] = useState<Mode>(conversation.mode);
   const [title, setTitle] = useState(conversation.title);
   const [summary, setSummary] = useState(initialSummary);
@@ -60,9 +66,19 @@ export function ChatWorkspace({
   const stickRef = useRef(true);
   const startedRef = useRef(false);
   const composerRef = useRef<ComposerHandle>(null);
+  // Text given back after a failed send, with its key: sending it again unchanged is never a duplicate.
+  const returnedRef = useRef<{ text: string; clientMessageId: string } | null>(null);
+  const reloadRef = useRef(false);
 
   const simulated = aiMode === "mock";
   const aiAvailable = aiMode !== "unconfigured";
+
+  // After router.refresh(), show what the server has stored.
+  useEffect(() => {
+    if (!reloadRef.current) return;
+    reloadRef.current = false;
+    setMessages(initialMessages);
+  }, [initialMessages]);
 
   // ── Scrolling: follow the stream only while the reader is at the bottom ──
   useEffect(() => {
@@ -142,9 +158,12 @@ export function ChatWorkspace({
             // The message was not stored: give the text back so nothing is lost.
             if (optimisticId) {
               setMessages((list) => list.filter((m) => m.id !== optimisticId));
-              if (originalText) composerRef.current?.setText(originalText);
+              if (originalText) {
+                composerRef.current?.restoreText(originalText);
+                if (body.clientMessageId) returnedRef.current = { text: originalText, clientMessageId: body.clientMessageId };
+              }
             }
-            const retryable = res.status === 429 || res.status >= 500;
+            const retryable = code === "busy" || res.status === 429 || res.status >= 500;
             setError({
               message: res.status === 401 ? "Ta session a expiré. Recharge la page pour te reconnecter." : message,
               retryBody: retryable && body.retry ? body : null,
@@ -175,6 +194,7 @@ export function ChatWorkspace({
             } else if (event.type === "error") {
               finished = true;
               if (event.partial) setMessages((list) => [...list, event.partial!]);
+              else keepPartialLocally(); // not stored: at least keep it on screen
               setError({
                 message: event.message,
                 retryBody: event.retryable ? { conversationId: conversation.id, retry: true } : null,
@@ -197,7 +217,7 @@ export function ChatWorkspace({
           if (!started) {
             // Stopped before the server answered: re-sending with the same key is safe.
             setMessages((list) => list.map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)));
-            setError({ message: "Génération arrêtée.", retryBody: body });
+            setError({ message: "Génération arrêtée.", retryBody: body, pending: { optimisticId, text: originalText } });
           } else if (!keepPartialLocally()) {
             setError({ message: "Génération arrêtée.", retryBody: { conversationId: conversation.id, retry: true } });
           }
@@ -206,7 +226,11 @@ export function ChatWorkspace({
           // We don't know whether the message reached the server. Re-sending
           // with the same idempotency key is safe either way.
           setMessages((list) => list.map((m) => (m.id === optimisticId ? { ...m, pending: false } : m)));
-          setError({ message: "Connexion impossible. Vérifie ton réseau et réessaie.", retryBody: body });
+          setError({
+            message: "Connexion impossible. Vérifie ton réseau et réessaie.",
+            retryBody: body,
+            pending: { optimisticId, text: originalText },
+          });
         } else {
           const kept = keepPartialLocally();
           setError({
@@ -233,14 +257,20 @@ export function ChatWorkspace({
       // "duplicate": the message was stored by an earlier attempt, only the reply is missing.
       if (next === "retry") next = await attempt({ conversationId: conversation.id, retry: true });
       // Server state differs from what we display (e.g. reply already saved): reload it.
-      if (next === "refresh") router.refresh();
+      if (next === "refresh") {
+        reloadRef.current = true;
+        router.refresh();
+      }
     },
     [attempt, conversation.id, router],
   );
 
   const send = useCallback(
-    (text: string, clientMessageId = newClientId()): boolean => {
+    (text: string, firstMessageId?: string): boolean => {
       if (busyRef.current || !aiAvailable || text.length > LIMITS.messageMaxChars) return false;
+      const returned = returnedRef.current;
+      returnedRef.current = null;
+      const clientMessageId = firstMessageId ?? (returned?.text === text ? returned.clientMessageId : newClientId());
       const optimisticId = `pending-${clientMessageId}`;
       setMessages((list) => [
         ...list,
@@ -491,7 +521,9 @@ export function ChatWorkspace({
                     onClick={() => {
                       const retryBody = error.retryBody!;
                       stickRef.current = true;
-                      void runChat(retryBody);
+                      // A reply kept on screen but never stored is replaced by the new one.
+                      if (retryBody.retry) setMessages((list) => (list.at(-1)?.id.startsWith("local-") ? list.slice(0, -1) : list));
+                      void runChat(retryBody, error.pending?.optimisticId, error.pending?.text);
                     }}
                   >
                     <RotateCcw aria-hidden className="h-3.5 w-3.5" /> Réessayer

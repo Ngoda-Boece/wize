@@ -4,7 +4,7 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } fr
 import { cn } from "@/lib/cn";
 import { LIMITS } from "@/lib/validation";
 
-export type ComposerHandle = { focus: () => void; setText: (text: string) => void };
+export type ComposerHandle = { focus: () => void; /** Gives back an unsent text, before anything typed in the meantime. */ restoreText: (text: string) => void };
 
 /**
  * Message input. Enter sends, Shift+Enter adds a newline. While a reply is
@@ -19,8 +19,8 @@ export const Composer = forwardRef<
 
   useImperativeHandle(ref, () => ({
     focus: () => textareaRef.current?.focus(),
-    setText: (value: string) => {
-      setText(value);
+    restoreText: (value: string) => {
+      setText((current) => (current.trim() ? `${value}\n\n${current}` : value));
       textareaRef.current?.focus();
     },
   }));
