@@ -65,6 +65,8 @@ L'envoi d'e-mails inclus avec Supabase est réservé à l'équipe du projet et l
 3. Lance `node scripts/invite-tester.mjs add prenom@exemple.fr`, puis transmets le mot de passe temporaire en privé.
 4. Pour retirer l'accès : `node scripts/invite-tester.mjs revoke prenom@exemple.fr`.
 
+Un retrait prend effet au renouvellement de la session du testeur (une heure au plus avec les réglages Supabase par défaut), car l'invitation est lue dans son jeton.
+
 Le script écrit `invited: true` dans `app_metadata`. Sans cette valeur, `/api/chat` et les synthèses répondent 403, même si un compte existe.
 
 ## Configurer Anthropic
@@ -122,21 +124,35 @@ tests/unit, tests/e2e
 3. Interruption (bouton Stop, coupure réseau, erreur fournisseur) après du texte → enregistrée `partial`, affichée « Réponse interrompue ».
 4. Échec sans texte → rien n'est enregistré ; « Réessayer » envoie `retry: true`, qui régénère la réponse au dernier message utilisateur (refusé si une réponse existe déjà).
 5. Envoi dont on ignore l'issue (réseau) → renvoi avec la même clé ; si le message était arrivé, le client bascule automatiquement sur `retry`.
-6. Une seule génération à la fois par conversation ; 20 messages/minute par utilisateur ; 5 synthèses/minute.
+6. Base de données en panne à l'enregistrement d'une réponse → nouvel essai avec la même clé (jamais de doublon) ; si l'échec persiste, la réponse reste affichée avec un avertissement.
+7. Après un rechargement, un dernier message resté sans réponse propose « Réessayer ».
+8. Une seule génération à la fois par conversation ; 20 messages/minute par utilisateur ; 5 synthèses/minute.
 
 Les erreurs du fournisseur sont converties en messages français neutres (aucune trace, clé ou message brut renvoyé au navigateur). Les journaux n'incluent pas le contenu des messages.
 
 ### Sécurité
 
-Authentification vérifiée dans chaque page privée, Server Action et route API (le proxy n'est qu'une redirection anticipée) ; `user_id` toujours dérivé de la session ; dépôt de données scopé à l'utilisateur + RLS ; vérification d'Origin sur les routes JSON (les Server Actions l'ont nativement) ; limites de taille ; Markdown rendu sans HTML brut ni URL `javascript:` ; redirections post-connexion restreintes aux chemins relatifs ; en-têtes de sécurité (`X-Frame-Options`, `nosniff`, …).
+Authentification vérifiée dans chaque page privée, Server Action et route API (le proxy n'est qu'une redirection anticipée) ; `user_id` toujours dérivé de la session ; dépôt de données scopé à l'utilisateur + RLS ; vérification d'Origin sur les routes JSON (les Server Actions l'ont nativement) ; limites de taille ; Markdown rendu sans HTML brut ni URL `javascript:` ; redirections post-connexion restreintes aux chemins relatifs ; en-têtes de sécurité (`Content-Security-Policy`, `X-Frame-Options`, `nosniff`, …). La CSP garde `'unsafe-inline'` pour les scripts, car les pages statiques de Next.js en contiennent : elle bloque les scripts, envois et cadres extérieurs, pas un script injecté dans la page.
 
 ## Tests exécutés
 
 - `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run build` ✅
-- `npm test` : **48 tests unitaires** ✅ — accès (401, 403 cross-origin, 404 sur la conversation d'un autre), validation (JSON invalide, tailles, champs), flux complet de chat et persistance, configuration serveur des modes (le client ne peut pas l'imposer), idempotence, échec fournisseur + retry sans doublon, réponses partielles (erreur et Stop), 503 sans IA, verrou de concurrence, cloisonnement des données, suppression en cascade, pagination/recherche, statistiques vides honnêtes, validation des synthèses, mapping d'erreurs Anthropic, rendu Markdown sûr.
-- `npm run test:e2e` : **14 scénarios Playwright** (7 × desktop + mobile) ✅ — landing, connexion/inscription, redirections, états vides, parcours complet (onboarding → session → streaming → relance → rechargement → changement de mode → synthèse → progression → accès refusé à un autre utilisateur → recherche/renommage/suppression), navigation, paramètres, absence de débordement horizontal.
+- `npm test` : **103 tests unitaires** ✅ — accès (401, 403 cross-origin, 404 sur la conversation d'un autre), validation (JSON invalide, tailles, champs), flux complet de chat et persistance, configuration serveur des modes (le client ne peut pas l'imposer), idempotence, échec fournisseur + retry sans doublon, réponses partielles (erreur et Stop), 503 sans IA, verrou de concurrence, cloisonnement des données, suppression en cascade, pagination/recherche, statistiques vides honnêtes, validation des synthèses, mapping d'erreurs Anthropic, rendu Markdown sûr.
+- `npm run test:e2e` : **16 scénarios Playwright** (8 × desktop + mobile) ✅ — landing, connexion/inscription, redirections, états vides, parcours complet (onboarding → session → streaming → relance → rechargement → changement de mode → synthèse → progression → accès refusé à un autre utilisateur → recherche/renommage/suppression), navigation, paramètres, absence de débordement horizontal.
 
 Les E2E tournent en mode démo. **Le parcours Supabase réel et les appels réels à Claude n'ont pas été testés de bout en bout** (aucun identifiant disponible) : ils sont couverts par les tests unitaires du code qui les entoure, mais demandent une vérification manuelle une fois les clés configurées.
+
+## Dépannage
+
+Les pannes sont écrites dans les journaux du serveur sous la forme `[wize] <étape>: <code>`, sans contenu de message.
+
+| Journal ou symptôme | Cause probable |
+|---|---|
+| `chat failed (gateway): config` | `GATEWAY_APP_KEY` refusée par le gateway |
+| `chat failed (gateway): overloaded` | gateway désactivé ou tous ses modèles en panne |
+| « Le service d'IA n'est pas configuré » | variable absente, `GATEWAY_URL` sans `https`, ou valeur inconnue dans `WIZE_AI_PROVIDER` |
+| `message not saved: database`, `reply not saved: database` | Supabase indisponible ou en pause ; chaque requête est abandonnée après 10 s |
+| 403 `not_invited` | compte sans invitation (voir « Configurer le gateway ») |
 
 ## Limites connues
 

@@ -50,14 +50,15 @@ A banner in the app always says whether data is temporary and whether answers ar
 1. The user's message is saved **before** calling Claude, with a client-generated idempotency key: a double send returns `409 duplicate`, never a duplicate.
 2. If the stream is interrupted after some text (Stop button, network, provider error), the answer is saved as `partial` and shown as interrupted.
 3. If it fails with no text, nothing is saved; "Retry" regenerates the answer to the last user message.
-4. If the client does not know whether its send arrived, it resends with the same key and switches to retry automatically.
-5. One generation at a time per conversation; 20 messages per minute per user.
+4. If the database fails while a reply is being saved, the write is retried with the same key; if it still fails, the reply stays on screen with a clear warning.
+5. If the client does not know whether its send arrived, it resends with the same key and switches to retry automatically.
+6. One generation at a time per conversation; 20 messages per minute per user.
 
 Provider errors become neutral messages: no stack trace, key or raw error reaches the browser, and logs never contain message content.
 
 ## Evidence
 
-- **52 unit tests** (Vitest): access (401, cross-origin 403, 404 on someone else's conversation), validation, the full chat flow and persistence, server-side modes, idempotency, provider failure and retry without duplicates, partial answers, concurrency lock, data isolation, cascading deletes, safe Markdown, Anthropic error mapping.
+- **103 unit tests** (Vitest): access (401, cross-origin 403, 404 on someone else's conversation), validation, the full chat flow and persistence, server-side modes, idempotency, provider failure and retry without duplicates, partial answers, concurrency lock, data isolation, cascading deletes, safe Markdown, provider error mapping, closed-beta access, recovery when the database fails.
 - **End-to-end tests** (Playwright, desktop + mobile) in demo mode: onboarding, session, streaming, reload, mode switch, summary, progress, access refused to another user, history, settings, no horizontal overflow.
 - Lint, typecheck and build. All of it runs in CI.
 
