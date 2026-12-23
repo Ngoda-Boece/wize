@@ -128,7 +128,12 @@ export function sanitizeSearch(query: string): string {
   return query.replace(/[,()*%\\:."]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
 }
 
-class DataError extends Error {}
+class DataError extends Error {
+  readonly code = "database";
+}
+
+/** Supabase returns at most this many rows per request, silently. */
+const PAGE_SIZE = 1000;
 
 function check<T>(result: { data: T | null; error: { message: string; code?: string } | null }): T {
   if (result.error) throw new DataError(`Erreur de base de données (${result.error.code ?? "inconnue"})`);
@@ -245,16 +250,24 @@ export class SupabaseRepository implements Repository {
   }
 
   async listMessages(conversationId: string, opts?: { limit?: number }) {
-    let q = this.db
-      .from("messages")
-      .select(MESSAGE_COLS)
-      .eq("conversation_id", conversationId)
-      .eq("user_id", this.userId)
-      .order("created_at", { ascending: !opts?.limit });
-    if (opts?.limit) q = q.limit(opts.limit);
-    const rows = check(await q.returns<MessageRow[]>());
-    const messages = rows.map(toMessage);
-    return opts?.limit ? messages.reverse() : messages;
+    const select = (ascending: boolean) =>
+      this.db
+        .from("messages")
+        .select(MESSAGE_COLS)
+        .eq("conversation_id", conversationId)
+        .eq("user_id", this.userId)
+        .order("created_at", { ascending });
+    if (opts?.limit) {
+      return check(await select(false).limit(opts.limit).returns<MessageRow[]>()).map(toMessage).reverse();
+    }
+    // Read page by page: without this, the latest messages of a conversation
+    // longer than PAGE_SIZE would be missing.
+    const messages: Message[] = [];
+    for (;;) {
+      const page = check(await select(true).range(messages.length, messages.length + PAGE_SIZE - 1).returns<MessageRow[]>());
+      messages.push(...page.map(toMessage));
+      if (page.length < PAGE_SIZE) return messages;
+    }
   }
 
   async countMessages(conversationId: string) {

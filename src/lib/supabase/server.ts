@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { supabaseConfig, supabaseSecretKey } from "@/lib/env";
+import { fetchWithTimeout } from "./fetch";
 
 /** Supabase client bound to the current user's session cookies (RLS applies). */
 export async function createSupabaseServerClient() {
@@ -10,6 +11,7 @@ export async function createSupabaseServerClient() {
   if (!config) throw new Error("Supabase n'est pas configuré.");
   const cookieStore = await cookies();
   return createServerClient(config.url, config.key, {
+    global: { fetch: fetchWithTimeout },
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -34,5 +36,5 @@ export function createSupabaseAdminClient() {
   const config = supabaseConfig();
   const secret = supabaseSecretKey();
   if (!config || !secret) return null;
-  return createClient(config.url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(config.url, secret, { global: { fetch: fetchWithTimeout }, auth: { persistSession: false, autoRefreshToken: false } });
 }
